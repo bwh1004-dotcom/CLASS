@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>오늘 뭐먹지? 🍽️</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  :root {
+    --orange:   #FF6B35;
+    --yellow:   #FFD700;
+    --cream:    #FFF8F0;
+    --dark:     #2D1B00;
+    --card-bg:  #FFFFFF;
+    --shadow:   0 8px 32px rgba(255,107,53,0.18);
+  }
+
+  body {
+    font-family: 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+    background: linear-gradient(145deg, #FF8C42 0%, #FFD700 60%, #FF6B35 100%);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0 0 40px;
+    position: relative;
+    overflow-x: hidden;
+  }
+
+  #confettiCanvas {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    z-index: 999;
+  }
+
+  .header {
+    width: 100%;
+    text-align: center;
+    padding: 36px 20px 16px;
+  }
+  .header-emoji { font-size: 2.6rem; display: block; margin-bottom: 4px; }
+  .header h1 {
+    font-size: 1.55rem;
+    font-weight: 900;
+    color: #fff;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.18);
+    letter-spacing: -0.5px;
+  }
+  .header p {
+    font-size: 0.82rem;
+    color: rgba(255,255,255,0.85);
+    margin-top: 4px;
+  }
+
+  .filter-wrap {
+    display: flex;
+    gap: 8px;
+    padding: 0 20px;
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-bottom: 20px;
+  }
+  .filter-btn {
+    background: rgba(255,255,255,0.28);
+    border: 2px solid rgba(255,255,255,0.55);
+    border-radius: 50px;
+    padding: 7px 16px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: #fff;
+    cursor: pointer;
+    transition: all .2s ease;
+    backdrop-filter: blur(6px);
+    user-select: none;
+  }
+  .filter-btn.active {
+    background: #fff;
+    color: var(--orange);
+    border-color: #fff;
+    box-shadow: 0 3px 12px rgba(0,0,0,0.12);
+  }
+
+  .card-area {
+    width: calc(100% - 40px);
+    max-width: 420px;
+    background: var(--card-bg);
+    border-radius: 28px;
+    box-shadow: var(--shadow);
+    padding: 30px 24px 28px;
+    text-align: center;
+    margin-bottom: 22px;
+    min-height: 230px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .card-area::before {
+    content: '';
+    position: absolute;
+    top: -40px; right: -40px;
+    width: 130px; height: 130px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #FFD700 0%, #FF8C42 100%);
+    opacity: 0.08;
+  }
+
+  .idle-text { font-size: 3.8rem; margin-bottom: 10px; }
+  .idle-sub { font-size: 0.9rem; color: #bbb; font-weight: 500; }
+
+  .result-wrap { display: none; flex-direction: column; align-items: center; }
+  .result-wrap.show { display: flex; }
+
+  .result-emoji {
+    font-size: 4.8rem;
+    animation: popIn .45s cubic-bezier(.34,1.56,.64,1) both;
+    margin-bottom: 6px;
+  }
+  .result-cat {
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 1px;
+    padding: 3px 12px;
+    border-radius: 50px;
+    margin-bottom: 10px;
+    color: #fff;
+  }
+  .result-name {
+    font-size: 2.1rem;
+    font-weight: 900;
+    color: var(--dark);
+    animation: slideUp .4s ease both .1s;
+    letter-spacing: -0.5px;
+  }
+  .result-msg {
+    font-size: 0.83rem;
+    color: #999;
+    margin-top: 8px;
+    animation: slideUp .4s ease both .2s;
+  }
+
+  .btn-main {
+    width: calc(100% - 40px);
+    max-width: 420px;
+    padding: 18px;
+    font-size: 1.15rem;
+    font-weight: 900;
+    border: none;
+    border-radius: 20px;
+    background: linear-gradient(135deg, #FF6B35 0%, #FF4500 100%);
+    color: #fff;
+    cursor: pointer;
+    box-shadow: 0 6px 24px rgba(255,69,0,0.35);
+    letter-spacing: -0.3px;
+    transition: transform .15s ease, box-shadow .15s ease;
+    margin-bottom: 12px;
+    position: relative;
+    overflow: hidden;
+  }
+  .btn-main:active { transform: scale(0.97); box-shadow: 0 3px 12px rgba(255,69,0,0.25); }
+  .btn-main::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.18) 0%, transparent 60%);
+    border-radius: 20px;
+  }
+
+  .btn-retry {
+    width: calc(100% - 40px);
+    max-width: 420px;
+    padding: 14px;
+    font-size: 0.95rem;
+    font-weight: 700;
+    border: 2.5px solid rgba(255,255,255,0.7);
+    border-radius: 16px;
+    background: rgba(255,255,255,0.2);
+    color: #fff;
+    cursor: pointer;
+    backdrop-filter: blur(6px);
+    transition: all .15s ease;
+    display: none;
+  }
+  .btn-retry:active { background: rgba(255,255,255,0.35); transform: scale(0.97); }
+
+  .menu-preview {
+    width: calc(100% - 40px);
+    max-width: 420px;
+    background: rgba(255,255,255,0.18);
+    border-radius: 20px;
+    padding: 18px 20px;
+    margin-top: 10px;
+    backdrop-filter: blur(8px);
+  }
+  .menu-preview h3 {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: rgba(255,255,255,0.8);
+    letter-spacing: 1px;
+    margin-bottom: 12px;
+    text-align: center;
+  }
+  .menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .menu-cat { background: rgba(255,255,255,0.22); border-radius: 12px; padding: 10px 12px; }
+  .menu-cat-title { font-size: 0.77rem; font-weight: 800; color: #fff; margin-bottom: 6px; }
+  .menu-cat ul { list-style: none; display: flex; flex-direction: column; gap: 2px; }
+  .menu-cat li { font-size: 0.72rem; color: rgba(255,255,255,0.85); padding: 1px 0; }
+
+  @keyframes popIn {
+    0%   { transform: scale(0.4) rotate(-10deg); opacity: 0; }
+    100% { transform: scale(1) rotate(0deg);    opacity: 1; }
+  }
+  @keyframes slideUp {
+    0%   { transform: translateY(16px); opacity: 0; }
+    100% { transform: translateY(0);    opacity: 1; }
+  }
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    20%     { transform: translateX(-6px); }
+    40%     { transform: translateX(6px); }
+    60%     { transform: translateX(-4px); }
+    80%     { transform: translateX(4px); }
+  }
+  .shake { animation: shake 0.5s ease; }
+</style>
+</head>
+<body>
+
+<canvas id="confettiCanvas"></canvas>
+
+<div class="header">
+  <span class="header-emoji">🍽️</span>
+  <h1>오늘 뭐먹지?</h1>
+  <p>고민 끝! 랜덤으로 골라드립니다</p>
+</div>
+
+<div class="filter-wrap">
+  <button class="filter-btn active" data-cat="all" onclick="setFilter(this,'all')">🍀 전체</button>
+  <button class="filter-btn" data-cat="korean" onclick="setFilter(this,'korean')">🇰🇷 한식</button>
+  <button class="filter-btn" data-cat="chinese" onclick="setFilter(this,'chinese')">🥢 중식</button>
+  <button class="filter-btn" data-cat="japanese" onclick="setFilter(this,'japanese')">🎌 일식</button>
+  <button class="filter-btn" data-cat="western" onclick="setFilter(this,'western')">🍕 양식</button>
+</div>
+
+<div class="card-area" id="cardArea">
+  <div class="idle-wrap" id="idleWrap">
+    <div class="idle-text">🤔</div>
+    <div class="idle-sub">버튼을 눌러 오늘 메뉴를 뽑아보세요!</div>
+  </div>
+  <div class="result-wrap" id="resultWrap">
+    <div class="result-emoji" id="resultEmoji"></div>
+    <div class="result-cat" id="resultCat"></div>
+    <div class="result-name" id="resultName"></div>
+    <div class="result-msg" id="resultMsg"></div>
+  </div>
+</div>
+
+<button class="btn-main" id="mainBtn" onclick="pickLunch()">
+  🎲 오늘 뭐먹지? 골라줘!
+</button>
+
+<button class="btn-retry" id="retryBtn" onclick="pickLunch(true)" style="display:none;">
+  🔄 다시 뽑기
+</button>
+
+<div class="menu-preview">
+  <h3>▸ 전체 메뉴 목록</h3>
+  <div class="menu-grid">
+    <div class="menu-cat">
+      <div class="menu-cat-title">🇰🇷 한식</div>
+      <ul><li>김치찌개</li><li>된장찌개</li><li>비빔밥</li><li>삼겹살</li><li>순두부찌개</li></ul>
+    </div>
+    <div class="menu-cat">
+      <div class="menu-cat-title">🥢 중식</div>
+      <ul><li>짜장면</li><li>짬뽕</li><li>탕수육</li><li>마파두부</li><li>볶음밥</li></ul>
+    </div>
+    <div class="menu-cat">
+      <div class="menu-cat-title">🎌 일식</div>
+      <ul><li>초밥</li><li>라멘</li><li>돈카츠</li><li>우동</li><li>규동</li></ul>
+    </div>
+    <div class="menu-cat">
+      <div class="menu-cat-title">🍕 양식</div>
+      <ul><li>파스타</li><li>피자</li><li>버거</li><li>리조또</li><li>스테이크</li></ul>
+    </div>
+  </div>
+</div>
+
+<script>
+const menus = {
+  korean: {
+    label: '한식', color: '#E74C3C',
+    items: [
+      { name: '김치찌개', emoji: '🥘', msg: '칼칼하고 든든한 국민 점심!' },
+      { name: '된장찌개', emoji: '🍲', msg: '구수함이 일품! 오늘은 된장이다.' },
+      { name: '비빔밥',   emoji: '🥗', msg: '쓱쓱 비벼서 맛있게!' },
+      { name: '삼겹살',   emoji: '🥩', msg: '점심에 삼겹살? 오늘 특별한 날이네~' },
+      { name: '순두부찌개',emoji: '🫕', msg: '부드럽고 따뜻하게, 순두부!'}
+    ]
+  },
+  chinese: {
+    label: '중식', color: '#C0392B',
+    items: [
+      { name: '짜장면',   emoji: '🍜', msg: '검은 면발의 유혹... 짜장!' },
+      { name: '짬뽕',     emoji: '🍜', msg: '빨간 국물이 생각날 때~' },
+      { name: '탕수육',   emoji: '🍖', msg: '찍먹? 부먹? 결정은 본인에게!' },
+      { name: '마파두부', emoji: '🌶️', msg: '매콤하고 부드러운 마파두부!' },
+      { name: '볶음밥',   emoji: '🍳', msg: '고소하게 볶아낸 한 그릇!'}
+    ]
+  },
+  japanese: {
+    label: '일식', color: '#E67E22',
+    items: [
+      { name: '초밥',   emoji: '🍣', msg: '오늘은 좀 고급지게, 초밥!'},
+      { name: '라멘',   emoji: '🍜', msg: 'うまい！ 라멘 한 그릇 어때요?'},
+      { name: '돈카츠', emoji: '🥩', msg: '바삭바삭 돈카츠, 최고!'},
+      { name: '우동',   emoji: '🍜', msg: '따뜻하고 쫄깃한 우동~'},
+      { name: '규동',   emoji: '🍚', msg: '소고기 덮밥, 빠르고 든든!'}
+    ]
+  },
+  western: {
+    label: '양식', color: '#8E44AD',
+    items: [
+      { name: '파스타',   emoji: '🍝', msg: '오늘은 이탈리아 감성으로!'},
+      { name: '피자',     emoji: '🍕', msg: '한 조각, 두 조각... 피자!'},
+      { name: '버거',     emoji: '🍔', msg: '손에 들고 한 입 크게!'},
+      { name: '리조또',   emoji: '🍚', msg: '크리미하고 부드러운 리조또~'},
+      { name: '스테이크', emoji: '🥩', msg: '오늘 점심은 스테이크! 럭셔리~'}
+    ]
+  }
+};
+
+let currentFilter = 'all';
+let isAnimating = false;
+
+function setFilter(el, cat) {
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  currentFilter = cat;
+}
+
+function pickLunch(isRetry = false) {
+  if (isAnimating) return;
+  const card = document.getElementById('cardArea');
+  card.classList.remove('shake');
+  void card.offsetWidth;
+  card.classList.add('shake');
+
+  setTimeout(() => {
+    let pool = [];
+    const keys = currentFilter === 'all' ? Object.keys(menus) : [currentFilter];
+    keys.forEach(k => menus[k].items.forEach(item => pool.push({ ...item, cat: k })));
+
+    const picked = pool[Math.floor(Math.random() * pool.length)];
+    const catData = menus[picked.cat];
+
+    document.getElementById('idleWrap').style.display = 'none';
+    const rw = document.getElementById('resultWrap');
+    rw.classList.remove('show');
+    void rw.offsetWidth;
+    rw.classList.add('show');
+
+    document.getElementById('resultEmoji').textContent = picked.emoji;
+    const catBadge = document.getElementById('resultCat');
+    catBadge.textContent = catData.label;
+    catBadge.style.background = catData.color;
+    document.getElementById('resultName').textContent = picked.name;
+    document.getElementById('resultMsg').textContent = picked.msg;
+
+    document.getElementById('retryBtn').style.display = 'block';
+    launchConfetti();
+    isAnimating = false;
+  }, 300);
+
+  isAnimating = true;
+}
+
+const canvas = document.getElementById('confettiCanvas');
+const ctx    = canvas.getContext('2d');
+let particles = [];
+
+function resizeCanvas() {
+  canvas.width  = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+
+function launchConfetti() {
+  particles = [];
+  const colors = ['#FF6B35','#FFD700','#FF4500','#FFA500','#FF1493','#00CED1','#7CFC00','#FF69B4'];
+  for (let i = 0; i < 90; i++) {
+    particles.push({
+      x: Math.random() * canvas.width, y: -10,
+      r: Math.random() * 7 + 3,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      vx: (Math.random() - 0.5) * 4,
+      vy: Math.random() * 4 + 2,
+      gravity: 0.12, alpha: 1,
+      shape: Math.random() > 0.5 ? 'circle' : 'rect',
+      rot: Math.random() * 360,
+      rotV: (Math.random() - 0.5) * 6
+    });
+  }
+  animateConfetti();
+}
+
+function animateConfetti() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  let alive = false;
+  particles.forEach(p => {
+    p.x += p.vx; p.y += p.vy; p.vy += p.gravity;
+    p.rot += p.rotV; p.alpha -= 0.012;
+    if (p.alpha > 0) alive = true;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, p.alpha);
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.rot * Math.PI / 180);
+    ctx.fillStyle = p.color;
+    if (p.shape === 'circle') {
+      ctx.beginPath(); ctx.arc(0, 0, p.r, 0, Math.PI * 2); ctx.fill();
+    } else { ctx.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); }
+    ctx.restore();
+  });
+  if (alive) requestAnimationFrame(animateConfetti);
+  else ctx.clearRect(0, 0, canvas.width, canvas.height);
+}
+</script>
+</body>
+</html>
